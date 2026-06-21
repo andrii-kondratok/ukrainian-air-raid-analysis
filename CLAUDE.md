@@ -7,11 +7,13 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - `data/official_data_en.csv` — alert log from https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset (raw URL: https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/main/datasets/official_data_en.csv). Columns: `oblast, raion, hromada, level, started_at, finished_at, source`. Timestamps in UTC.
 - `data/missile_attacks_daily.csv` — piterfm Kaggle dataset, mass missile/drone attacks since Oct 2022. Used only for Section C.
 
-## Notebook structure (sections)
+## Notebook structure (sections) — PROJECT COMPLETE
 - **Section 0** — Data loading & cleaning. ✅ DONE
 - **Section A** — Seasonality heatmaps (hour × day-of-week per oblast). ✅ DONE
 - **Section B** — Long-term trends (monthly count, duration, concurrency, mass-alert share). ✅ DONE
 - **Section C** — Precursor patterns before mass attacks (uses piterfm dataset as ground truth). ✅ DONE
+- **Section C.5** — Minimal precursor classifier (logistic regression + random forest). ✅ DONE
+- **Interpretations** — Markdown interpretation cells added to all sections. ✅ DONE
 - **Section D** — Forecast alert-hours per oblast for next N days. 🚫 SKIPPED — replaced by Section C.5 minimal precursor classifier (time constraint; the forecasting question is deferred).
 
 ## Key decisions and rationale
@@ -69,3 +71,6 @@ After completing any task, append to `## Lessons learned` below anything that wo
 - **`to_markdown()` needs `tabulate`**: `DataFrame.to_markdown()` requires the `tabulate` package, which is not installed by default. Add `%pip install -q tabulate` alongside other C.5 imports.
 - **C.5 AUC range 0.58–0.63**: classifiers trained on pre-attack vs baseline alert features show modest but consistent predictive signal across all three window lengths. CV AUC closely tracks test AUC (no overfitting). `total_alert_hours` is the dominant feature in both LogReg and RF. AUC well below 1.0 confirms no data leakage.
 - **Pipeline required for leakage-free CV**: when using `cross_val_score` with a scaler, wrap model in `Pipeline([('sc', StandardScaler()), ('model', ...)])` so the scaler is refit on each training fold only — fitting scaler on full X before CV introduces data leakage.
+- **Notebook patch via Python script**: when inserting many cells into an existing notebook, write a standalone `_patch_notebook.py` script and run it with `python _patch_notebook.py`; embedding large multi-line strings via `python -c` in bash causes shell quoting failures.
+- **requirements.txt placement**: `!pip install -q -r requirements.txt` at the very top of the notebook (as a setup cell) supersedes individual `%pip install` cells scattered through the notebook; keep all deps in one place.
+- **nbformat MissingIDFieldWarning**: manually constructed cells (e.g. injected via JSON) lack the `id` field required by nbformat 5.1+. Non-fatal today but will become an error in a future nbformat release; add `"id": "<8-char-hex>"` to each cell dict to silence it proactively.

@@ -1,0 +1,13 @@
+pandas
+numpy
+matplotlib
+seaborn
+statsmodels
+scikit-learn
+scipy
+tabulate
+jupyter
+ipykernel
+nbconvert
+nbclient
+nbformat
