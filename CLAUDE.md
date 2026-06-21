@@ -20,7 +20,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - Keep alerts >24h (real prolonged threats), flag as `is_long`.
 - Section B uses time-weighted concurrency (sweep-line) for "mean simultaneous oblasts."
 - Mass-alert threshold for Section B: ≥10 concurrent oblasts.
-- For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic. Threshold: top quartile (Q75) of daily total launched within the Oct 2022 – Nov 2025 window (~103 weapons/day), yielding 233 mass-attack dates.
+- For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic. Threshold: **180-day rolling 75th percentile** (min_periods=30) of daily total weapons launched, flagging day D when `launches[D] > rolling_Q75[D]`. Rationale: absolute weapon counts grew substantially over the war, so an era-relative threshold is fairer than a single fixed cutoff. Yields ~382 mass-attack dates across Oct 2022 – Nov 2025 (2022: 12, 2023: 111, 2024: 136, 2025: 123).
 - Coverage filter: drop months with <500 alerts (Vadimkin's pipeline degrades after mid-2025).
 
 ## Known data quirks
@@ -61,3 +61,7 @@ After completing any task, append to `## Lessons learned` below anything that wo
 - **piterfm rows are per-weapon-type, not per-day**: the CSV has 3–4 rows per calendar date (one per weapon model). Aggregate with `.groupby('date')['launched'].sum()` before computing thresholds.
 - **Volume proxy is very broad**: raw (non-deduplicated) concurrent ≥15 flags ~81 % of all days in the window as "mass alert" days. Jaccard with piterfm Q75 definition = 0.18. The two definitions measure different things; the proxy captures 79 % of piterfm attacks but with very low precision.
 - **Precursor features computed via clip-and-sweep**: `clip(lower=start_t, upper=end_t)` on tz-aware DatetimeSeries works correctly in pandas 3.0. Duration calculations after clipping are accurate.
+- **Rolling-threshold migration pitfall — NaN at window start**: when the piterfm data starts only a few days before the analysis window (Sep 28 vs Oct 1), the rolling Q75 is `NaN` for the first ~26 days of the window (until min_periods=30 is satisfied). `value > NaN` evaluates to False, so those days are simply not flagged — correct behavior, not a bug. The printed threshold at `start` will show `nan`; that is expected and informative.
+- **Fill date gaps before rolling**: piterfm has no rows on days with no recorded attacks. Reindex to a complete daily DatetimeIndex and fill missing `total_launched` with 0 before computing the rolling window, so the 180-day count is truly calendar-based rather than skipping quiet days.
+- **Rolling Q75 drifts upward visibly over time**: with the 180-day window the threshold rises from ~28 (mid-2023) to ~189 (end-2025), reflecting the real escalation in attack scale. A flat or non-drifting threshold is a sign the reindex/fill step is missing.
+- **Sanity check improves substantially**: rolling-threshold definition yields Jaccard = 0.37 vs 0.19 with the fixed Q75, and proxy recall rises from 80 % to 93 %. Better alignment expected since both definitions now adapt to attack-scale growth.
