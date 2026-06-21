@@ -11,7 +11,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - **Section 0** — Data loading & cleaning. ✅ DONE
 - **Section A** — Seasonality heatmaps (hour × day-of-week per oblast). ✅ DONE
 - **Section B** — Long-term trends (monthly count, duration, concurrency, mass-alert share). ✅ DONE
-- **Section C** — Precursor patterns before mass attacks (uses piterfm dataset as ground truth). ⏳ NOT STARTED
+- **Section C** — Precursor patterns before mass attacks (uses piterfm dataset as ground truth). ✅ DONE
 - **Section D** — Forecast alert-hours per oblast for next N days. ⏳ NOT STARTED
 
 ## Key decisions and rationale
@@ -20,7 +20,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - Keep alerts >24h (real prolonged threats), flag as `is_long`.
 - Section B uses time-weighted concurrency (sweep-line) for "mean simultaneous oblasts."
 - Mass-alert threshold for Section B: ≥10 concurrent oblasts.
-- For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic.
+- For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic. Threshold: top quartile (Q75) of daily total launched within the Oct 2022 – Nov 2025 window (~103 weapons/day), yielding 233 mass-attack dates.
 - Coverage filter: drop months with <500 alerts (Vadimkin's pipeline degrades after mid-2025).
 
 ## Known data quirks
@@ -56,3 +56,8 @@ After completing any task, append to `## Lessons learned` below anything that wo
 - **`\n` inside cell source strings**: when building notebook cell source as Python string lists, do not embed literal `\n` inside f-strings — it causes a `SyntaxError` at nbconvert execution time. Use separate `print()` calls for blank lines.
 - **2025-09 / 2025-10 low counts**: these months have ~1400 alerts vs ~3500 in summer 2025 — above the 500-alert threshold but showing a real downtrend at the series end. This is likely partial pipeline degradation but passes the coverage filter; accepted as-is.
 - **Sweep-line max = 50 with 25 oblasts**: expected — the dataset has overlapping (duplicate) alerts per oblast. The time-weighted monthly mean (7–10 oblasts) is far more interpretable and well below 25; the raw max is not plotted.
+- **seaborn 0.13 `palette` deprecation**: `sns.violinplot(palette=...)` without `hue=` emits a FutureWarning in seaborn 0.13+. Fix: pass `hue='label'` (same column as `x`) and `legend=False`.
+- **`set_xticklabels()` UserWarning**: calling `ax.set_xticklabels(...)` without first calling `ax.set_xticks(...)` emits a UserWarning in matplotlib. Fix: always call `ax.set_xticks([0, 1])` before `set_xticklabels()`.
+- **piterfm rows are per-weapon-type, not per-day**: the CSV has 3–4 rows per calendar date (one per weapon model). Aggregate with `.groupby('date')['launched'].sum()` before computing thresholds.
+- **Volume proxy is very broad**: raw (non-deduplicated) concurrent ≥15 flags ~81 % of all days in the window as "mass alert" days. Jaccard with piterfm Q75 definition = 0.18. The two definitions measure different things; the proxy captures 79 % of piterfm attacks but with very low precision.
+- **Precursor features computed via clip-and-sweep**: `clip(lower=start_t, upper=end_t)` on tz-aware DatetimeSeries works correctly in pandas 3.0. Duration calculations after clipping are accurate.
