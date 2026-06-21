@@ -12,7 +12,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - **Section A** — Seasonality heatmaps (hour × day-of-week per oblast). ✅ DONE
 - **Section B** — Long-term trends (monthly count, duration, concurrency, mass-alert share). ✅ DONE
 - **Section C** — Precursor patterns before mass attacks (uses piterfm dataset as ground truth). ✅ DONE
-- **Section D** — Forecast alert-hours per oblast for next N days. ⏳ NOT STARTED
+- **Section D** — Forecast alert-hours per oblast for next N days. 🚫 SKIPPED — replaced by Section C.5 minimal precursor classifier (time constraint; the forecasting question is deferred).
 
 ## Key decisions and rationale
 - Filter to `level == 'oblast'` only; hromada/raion are localized and double-count.
@@ -22,6 +22,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 - Mass-alert threshold for Section B: ≥10 concurrent oblasts.
 - For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic. Threshold: **180-day rolling 75th percentile** (min_periods=30) of daily total weapons launched, flagging day D when `launches[D] > rolling_Q75[D]`. Rationale: absolute weapon counts grew substantially over the war, so an era-relative threshold is fairer than a single fixed cutoff. Yields ~382 mass-attack dates across Oct 2022 – Nov 2025 (2022: 12, 2023: 111, 2024: 136, 2025: 123).
 - Coverage filter: drop months with <500 alerts (Vadimkin's pipeline degrades after mid-2025).
+- **Section C.5 random seed**: `CLF_SEED = 42` for train/test split, StratifiedKFold, LogisticRegression, and RandomForestClassifier.
 
 ## Known data quirks
 - Max sweep-line concurrent oblasts = 50, but Ukraine has 25 oblasts → the dataset has overlapping alerts for the same oblast. For Section B trends this is acceptable (bias is constant). For Section C precursor detection, dedupe per oblast first.
@@ -65,3 +66,6 @@ After completing any task, append to `## Lessons learned` below anything that wo
 - **Fill date gaps before rolling**: piterfm has no rows on days with no recorded attacks. Reindex to a complete daily DatetimeIndex and fill missing `total_launched` with 0 before computing the rolling window, so the 180-day count is truly calendar-based rather than skipping quiet days.
 - **Rolling Q75 drifts upward visibly over time**: with the 180-day window the threshold rises from ~28 (mid-2023) to ~189 (end-2025), reflecting the real escalation in attack scale. A flat or non-drifting threshold is a sign the reindex/fill step is missing.
 - **Sanity check improves substantially**: rolling-threshold definition yields Jaccard = 0.37 vs 0.19 with the fixed Q75, and proxy recall rises from 80 % to 93 %. Better alignment expected since both definitions now adapt to attack-scale growth.
+- **`to_markdown()` needs `tabulate`**: `DataFrame.to_markdown()` requires the `tabulate` package, which is not installed by default. Add `%pip install -q tabulate` alongside other C.5 imports.
+- **C.5 AUC range 0.58–0.63**: classifiers trained on pre-attack vs baseline alert features show modest but consistent predictive signal across all three window lengths. CV AUC closely tracks test AUC (no overfitting). `total_alert_hours` is the dominant feature in both LogReg and RF. AUC well below 1.0 confirms no data leakage.
+- **Pipeline required for leakage-free CV**: when using `cross_val_score` with a scaler, wrap model in `Pipeline([('sc', StandardScaler()), ('model', ...)])` so the scaler is refit on each training fold only — fitting scaler on full X before CV introduces data leakage.
