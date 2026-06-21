@@ -1,0 +1,58 @@
+# Project: Ukrainian Air Raid Alerts — Time Series Analysis
+
+## Goal
+Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid alerts. Submitted as a GitHub repo. Each section is committed separately. Interpretations of results are NOT written in the code phase — they belong to a separate later step.
+
+## Data sources
+- `data/official_data_en.csv` — alert log from https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset (raw URL: https://raw.githubusercontent.com/Vadimkin/ukrainian-air-raid-sirens-dataset/main/datasets/official_data_en.csv). Columns: `oblast, raion, hromada, level, started_at, finished_at, source`. Timestamps in UTC.
+- `data/missile_attacks_daily.csv` — piterfm Kaggle dataset, mass missile/drone attacks since Oct 2022. Used only for Section C.
+
+## Notebook structure (sections)
+- **Section 0** — Data loading & cleaning. ✅ DONE
+- **Section A** — Seasonality heatmaps (hour × day-of-week per oblast). ✅ DONE
+- **Section B** — Long-term trends (monthly count, duration, concurrency, mass-alert share). ✅ DONE
+- **Section C** — Precursor patterns before mass attacks (uses piterfm dataset as ground truth). ⏳ NOT STARTED
+- **Section D** — Forecast alert-hours per oblast for next N days. ⏳ NOT STARTED
+
+## Key decisions and rationale
+- Filter to `level == 'oblast'` only; hromada/raion are localized and double-count.
+- Convert UTC → Europe/Kyiv timezone; civilians plan around local time.
+- Keep alerts >24h (real prolonged threats), flag as `is_long`.
+- Section B uses time-weighted concurrency (sweep-line) for "mean simultaneous oblasts."
+- Mass-alert threshold for Section B: ≥10 concurrent oblasts.
+- For Section C, "mass attack" is defined by external ground-truth (piterfm), NOT by alert volume — avoids circular logic.
+- Coverage filter: drop months with <500 alerts (Vadimkin's pipeline degrades after mid-2025).
+
+## Known data quirks
+- Max sweep-line concurrent oblasts = 50, but Ukraine has 25 oblasts → the dataset has overlapping alerts for the same oblast. For Section B trends this is acceptable (bias is constant). For Section C precursor detection, dedupe per oblast first.
+- Luhanska oblast has only 2 alerts — mostly occupied, alert system non-functional. Expected; do not treat as anomaly.
+- Dataset updates degraded after mid-2025; coverage filter handles this.
+
+## Coding conventions
+- Use `pandas`, `numpy`, `matplotlib`, `seaborn`, `statsmodels`. Already in `requirements.txt`.
+- Plots: `figsize=(14, ...)`, color-blind-safe palettes, clear titles and axis labels.
+- One notebook, section-by-section. Commit per section.
+- No interpretation in the notebook during the code phase — only code and minimal markdown headers.
+
+## Verification criteria (how to know a section is done)
+1. Notebook runs end-to-end via `jupyter nbconvert --to notebook --execute notebook.ipynb --output _executed.ipynb` with no errors.
+2. All plots render (open the executed notebook and visually inspect embedded images).
+3. No flat-line tails at the end of time-series plots (coverage filter applied).
+4. Axis labels, titles, legends are present and readable.
+5. No deprecation/timezone warnings in execution output.
+6. `git status` clean before stopping; commit message describes what was done.
+
+## Self-improvement protocol
+After completing any task, append to `## Lessons learned` below anything that would help a future session:
+- Pitfalls hit and how they were resolved
+- Column names or data quirks discovered
+- Slow operations and faster alternatives
+- Style fixes that improved plot readability
+
+## Lessons learned
+- **`nbconvert` not pre-installed**: `jupyter nbconvert` is not bundled with `ipykernel`; must `pip install nbconvert nbclient nbformat` before executing notebooks programmatically.
+- **Timezone warning on `.to_period('M')`**: calling `series.dt.to_period('M')` on a tz-aware DatetimeSeries emits a UserWarning. Fix: strip tz first with `.dt.tz_localize(None).dt.to_period('M')`. Cell 3 had a redundant (unfixed) assignment; removing it silences the warning.
+- **Coverage filter placement**: insert the filter cell *after* the initial `monthly` aggregation, not before — the initial aggregation is used to identify which months to drop. Recompute `monthly` inside the filter cell using filtered `alerts`.
+- **`\n` inside cell source strings**: when building notebook cell source as Python string lists, do not embed literal `\n` inside f-strings — it causes a `SyntaxError` at nbconvert execution time. Use separate `print()` calls for blank lines.
+- **2025-09 / 2025-10 low counts**: these months have ~1400 alerts vs ~3500 in summer 2025 — above the 500-alert threshold but showing a real downtrend at the series end. This is likely partial pipeline degradation but passes the coverage filter; accepted as-is.
+- **Sweep-line max = 50 with 25 oblasts**: expected — the dataset has overlapping (duplicate) alerts per oblast. The time-weighted monthly mean (7–10 oblasts) is far more interpretable and well below 25; the raw max is not plotted.
