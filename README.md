@@ -2,6 +2,8 @@
 
 Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid alerts across the full-scale war. Each section frames findings around a concrete civilian or institutional action.
 
+**[View the results report ->](https://andrii-kondratok.github.io/ukrainian-air-raid-analysis/)**
+
 ## Key findings
 
 - **Seasonality (Section A).** Alerts cluster heavily at night (22:00–05:00, peaking Wed/Thu early mornings) in most of Ukraine, but Donetska oblast shows the opposite pattern — daytime concentration (10:00–18:00), reflecting frontline artillery rather than strategic strikes.
@@ -34,7 +36,7 @@ Mini Python project (Jupyter notebook) analyzing patterns in Ukrainian air-raid 
 
 ```bash
 pip install -r requirements.txt
-jupyter notebook notebook.ipynb
+jupyter notebook analysis.ipynb
 ```
 
 The first cell installs all dependencies. Run cells top to bottom.

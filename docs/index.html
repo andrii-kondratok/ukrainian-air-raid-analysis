@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Series Analysis of Air Raid Alerts in Ukraine</title>
+<meta name="description" content="Results and methodology: seasonality, long-term trends, and precursor patterns in Ukrainian air-raid alert data (Mar 2022 – Nov 2025).">
+<style>
+  :root{
+    --bg:#f7f7f5; --bg-alt:#ffffff; --text:#1c1c1e; --text-dim:#54545a;
+    --border:#e2e2e0; --accent:#0a5cc4; --accent-soft:#e8f0fd;
+    --card:#ffffff; --shadow:0 1px 3px rgba(0,0,0,.06);
+    --code-bg:#eef0f2; --tag-bg:#eef3ff;
+    --good:#0a7a3d; --warn:#b8860b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#15161a; --bg-alt:#1b1c21; --text:#e8e8ea; --text-dim:#a3a3ab;
+      --border:#2c2d33; --accent:#5b9bf5; --accent-soft:#1c2a3f;
+      --card:#1b1c21; --shadow:0 1px 3px rgba(0,0,0,.4);
+      --code-bg:#232429; --tag-bg:#1c2a3f;
+      --good:#3fce85; --warn:#e0b03f;
+    }
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6; font-size:16px;
+  }
+  a{color:var(--accent); text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  .wrap{max-width:880px; margin:0 auto; padding:0 20px;}
+  header.hero{
+    background:linear-gradient(180deg,var(--accent-soft),var(--bg) 140%);
+    border-bottom:1px solid var(--border);
+    padding:56px 0 36px;
+  }
+  header.hero h1{font-size:clamp(1.6rem,4vw,2.3rem); margin:0 0 10px; letter-spacing:-.01em;}
+  header.hero p.sub{color:var(--text-dim); font-size:1.05rem; max-width:640px; margin:0 0 22px;}
+  .links{display:flex; flex-wrap:wrap; gap:10px;}
+  .btn{
+    display:inline-flex; align-items:center; gap:6px;
+    padding:8px 14px; border-radius:8px; border:1px solid var(--border);
+    background:var(--bg-alt); color:var(--text); font-size:.9rem; font-weight:500;
+  }
+  .btn:hover{border-color:var(--accent); text-decoration:none;}
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .btn.primary:hover{opacity:.9;}
+
+  nav.toc{
+    position:sticky; top:0; z-index:10;
+    background:color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border);
+  }
+  nav.toc .wrap{display:flex; gap:18px; overflow-x:auto; padding:12px 20px; white-space:nowrap;}
+  nav.toc a{color:var(--text-dim); font-size:.88rem; font-weight:600; text-transform:uppercase; letter-spacing:.03em;}
+  nav.toc a:hover{color:var(--accent); text-decoration:none;}
+
+  main{padding:8px 0 40px;}
+  section{padding:44px 0; border-bottom:1px solid var(--border);}
+  section:last-of-type{border-bottom:none;}
+  h2{font-size:1.5rem; margin:0 0 6px; letter-spacing:-.01em;}
+  h2 .tag{
+    display:inline-block; font-size:.7rem; font-weight:700; letter-spacing:.04em;
+    color:var(--accent); background:var(--tag-bg); border-radius:5px;
+    padding:2px 7px; margin-right:8px; vertical-align:middle; text-transform:uppercase;
+  }
+  h3{font-size:1.05rem; margin:26px 0 10px;}
+  p{margin:0 0 14px;}
+  ul,ol{margin:0 0 14px; padding-left:22px;}
+  li{margin-bottom:6px;}
+  .lede{color:var(--text-dim); font-size:1.02rem;}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px; font-size:.88em;}
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:18px 20px; box-shadow:var(--shadow); margin:16px 0;
+  }
+  .card h4{margin:0 0 8px; font-size:.95rem;}
+  .card.pattern h4::before{content:"🔍 "; }
+  .card.hypothesis h4::before{content:"💡 "; }
+  .card.action h4::before{content:"✅ "; }
+  .card p:last-child{margin-bottom:0;}
+
+  figure{margin:20px 0;}
+  figure img{width:100%; height:auto; display:block; border-radius:10px; border:1px solid var(--border);}
+  figcaption{color:var(--text-dim); font-size:.85rem; margin-top:8px; text-align:center;}
+
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+  .grid2{display:grid; grid-template-columns:repeat(2,1fr); gap:14px;}
+  @media (max-width:760px){ .grid3, .grid2{grid-template-columns:1fr;} }
+  .grid3 figure, .grid2 figure{margin:0;}
+  .grid3 figcaption, .grid2 figcaption{font-size:.78rem;}
+
+  table{width:100%; border-collapse:collapse; margin:16px 0; font-size:.88rem;}
+  th,td{padding:8px 10px; border-bottom:1px solid var(--border); text-align:right;}
+  th:first-child, td:first-child{text-align:left;}
+  th{color:var(--text-dim); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.02em;}
+  tbody tr:hover{background:var(--tag-bg);}
+
+  .stat-row{display:flex; flex-wrap:wrap; gap:12px; margin:18px 0;}
+  .stat{
+    flex:1 1 160px; background:var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:14px 16px; box-shadow:var(--shadow);
+  }
+  .stat .num{font-size:1.5rem; font-weight:700; color:var(--accent);}
+  .stat .lbl{color:var(--text-dim); font-size:.8rem; margin-top:2px;}
+
+  .quirk-list li{color:var(--text-dim); font-size:.94rem;}
+  .quirk-list strong{color:var(--text);}
+
+  footer{padding:30px 0 50px; color:var(--text-dim); font-size:.85rem;}
+  footer a{color:var(--text-dim); text-decoration:underline;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Time Series Analysis of Air Raid Alerts in Ukraine</h1>
+    <p class="sub">A mini data-analysis project on Ukrainian air-raid alert data (Mar 2022 – Nov 2025): when alerts happen, how the war's air threat has escalated over time, and whether public alert data can hint at a mass missile/drone attack before it lands.</p>
+    <div class="links">
+      <a class="btn primary" href="https://github.com/andrii-kondratok/ukrainian-air-raid-analysis">GitHub repository</a>
+      <a class="btn" href="https://github.com/andrii-kondratok/ukrainian-air-raid-analysis/blob/master/analysis.ipynb">Full notebook</a>
+      <a class="btn" href="https://github.com/andrii-kondratok/ukrainian-air-raid-analysis#readme">README</a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#task">Task</a>
+    <a href="#data">Data</a>
+    <a href="#methodology">Methodology</a>
+    <a href="#section-a">A · Seasonality</a>
+    <a href="#section-b">B · Trends</a>
+    <a href="#section-c">C · Precursors</a>
+    <a href="#section-c5">C.5 · Classifier</a>
+    <a href="#limitations">Limitations</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="task">
+    <h2><span class="tag">Task</span>Project description</h2>
+    <p>Ukraine has operated a nationwide, oblast-level air-raid alert system since the start of the full-scale invasion. This project treats the public alert log as a time-series dataset and asks three concrete questions:</p>
+    <ol>
+      <li><strong>Seasonality</strong> — is there a pattern to <em>when</em> alerts happen (hour of day, day of week), and does it differ by oblast?</li>
+      <li><strong>Long-term trends</strong> — how has the frequency, duration, and scale of alerts changed across the war?</li>
+      <li><strong>Precursor patterns</strong> — do alerts in the 24–72h <em>before</em> a confirmed mass missile/drone attack look statistically different from an ordinary day, and can that difference be used to predict an attack ahead of time?</li>
+    </ol>
+    <p>Each question is answered strictly in that order — discuss the question, find the right data, write the code, and only then interpret the result. Interpretations were written as a separate final pass, never mixed into the analysis code, to avoid steering the analysis toward a pre-decided conclusion.</p>
+  </section>
+
+  <section id="data">
+    <h2><span class="tag">Data</span>Sources</h2>
+    <ul>
+      <li>
+        <strong>Alert log</strong> — <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">Vadimkin/ukrainian-air-raid-sirens-dataset</a>.
+        Telegram-channel-aggregated, oblast-level, UTC timestamps, from 15 March 2022.
+        Columns: <code>oblast, raion, hromada, level, started_at, finished_at, source</code>.
+      </li>
+      <li>
+        <strong>Ground-truth mass attacks</strong> — <a href="https://www.kaggle.com/datasets/piterfm/massive-missile-attacks-on-ukraine">piterfm/massive-missile-attacks-on-ukraine</a> (Kaggle).
+        Confirmed missile/drone launches since Oct 2022, used only in Section C so that "mass attack" is never defined by the same alert data it's being tested against.
+      </li>
+    </ul>
+  </section>
+
+  <section id="methodology">
+    <h2><span class="tag">Methodology</span>Key decisions</h2>
+    <ul>
+      <li><strong>Oblast-level only.</strong> Raion/hromada-level rows are localized and would double-count against the oblast alert they roll up into.</li>
+      <li><strong>UTC → Europe/Kyiv.</strong> Civilians and institutions plan around local time, not UTC.</li>
+      <li><strong>External ground truth for "mass attack."</strong> Defined via the piterfm launch dataset, not by alert volume — using alert volume to both define and detect mass attacks would be circular.</li>
+      <li><strong>Rolling 75th-percentile threshold</strong> (180-day window, min 30 days of data) instead of a single fixed weapon-count cutoff. Attack scale grew roughly 10× over the war, so a fixed threshold would flag almost nothing in 2022 or almost everything in 2025; an era-relative threshold keeps flagging balanced across years. Yields <strong>382 mass-attack dates</strong> (Oct 2022 – Nov 2025).</li>
+      <li><strong>Coverage filter.</strong> Months with &lt;500 recorded alerts are dropped — the alert-log pipeline degrades in parts of 2025 and would otherwise show a fake downward trend at the end of the series.</li>
+      <li><strong>Time-weighted concurrency.</strong> "Mean simultaneous oblasts under alert" is computed with a sweep-line algorithm over exact alert intervals, not a coarse daily/hourly bucket count.</li>
+      <li><strong>Fixed random seed (42)</strong> for the Section C.5 train/test split, cross-validation folds, and both classifiers, so results are reproducible.</li>
+    </ul>
+  </section>
+
+  <section id="section-a">
+    <h2><span class="tag">Section A</span>Seasonality</h2>
+    <p class="lede">Hour-of-day × day-of-week heatmaps of alert share, nationally and per oblast.</p>
+
+    <div class="grid2">
+      <figure>
+        <img src="assets/section_a_heatmap_national.png" alt="National heatmap of alert share by hour and day of week">
+        <figcaption>National: hour × day-of-week alert share</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/section_a_heatmap_oblasts.png" alt="Per-oblast heatmaps of alert share by hour and day of week">
+        <figcaption>Top oblasts, same axes — note Donetska's inverted pattern</figcaption>
+      </figure>
+    </div>
+
+    <div class="card pattern">
+      <h4>Pattern</h4>
+      <p>Alerts cluster heavily at night, 22:00–05:00, with Wednesday/Thursday early mornings (00:00–04:00) as the single darkest cells nationally. Weekday afternoons 12:00–19:00 are consistently the quietest. Most oblasts follow this national pattern — but <strong>Donetska oblast is inverted</strong>, concentrated in daytime hours 10:00–18:00. Zaporizka is unusually uniform across the day.</p>
+    </div>
+    <div class="card hypothesis">
+      <h4>Hypothesis</h4>
+      <p>The nighttime peak matches russia's use of the dark for drone/missile launches — better attacker visibility, harder air-defence engagement, maximum psychological impact during sleep. Donetska's inversion reflects a different threat entirely: frontline artillery and glide bombs on a daytime combat-operations tempo rather than strategic strike timing. Zaporizka's flatness suggests both threat types overlapping.</p>
+    </div>
+    <div class="card action">
+      <h4>Action</h4>
+      <p>Residents of frontline-distant oblasts can schedule errands and travel for weekday afternoons and treat Wed/Thu nights as elevated-readiness. Donetska residents should invert that logic — evening 19:00–22:00 is the relative safe window there.</p>
+    </div>
+  </section>
+
+  <section id="section-b">
+    <h2><span class="tag">Section B</span>Long-term trends</h2>
+    <p class="lede">Monthly alert count, duration, and concurrency — how the air-defence burden has evolved.</p>
+
+    <figure>
+      <img src="assets/section_b_trends.png" alt="Monthly alert count, mean/median duration, and total alert-hours over time">
+      <figcaption>Monthly alert count · mean/median duration · total alert-hours</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/section_b_concurrency.png" alt="Mean concurrent oblasts under alert and share of month with mass alerts">
+      <figcaption>Mean concurrent oblasts · share of month with ≥10 oblasts simultaneously alerted</figcaption>
+    </figure>
+
+    <div class="stat-row">
+      <div class="stat"><div class="num">×2</div><div class="lbl">mean alert duration, ~60 → ~130 min since mid-2024</div></div>
+      <div class="stat"><div class="num">×3</div><div class="lbl">total monthly alert-hours, ~2500h → ~7000h</div></div>
+      <div class="stat"><div class="num">×4</div><div class="lbl">share of month with ≥10 oblasts simultaneously alerted, ~10% → ~40%</div></div>
+    </div>
+
+    <div class="card pattern">
+      <h4>Pattern</h4>
+      <p>Alert frequency rose only modestly (~2000–3000/mo in 2022–early 2024 to ~3500–4400/mo after). The real shift is in <em>intensity</em>: mean duration roughly doubled starting June 2024, total alert-hours roughly tripled, and mean simultaneous oblasts rose from ~3 to peaks of ~10.</p>
+    </div>
+    <div class="card hypothesis">
+      <h4>Hypothesis</h4>
+      <p>Consistent with russia's documented scaling of Shahed drone production and a shift to larger combined drone-plus-missile waves: bigger waves cross more oblasts at once (concurrency) and take longer to clear (duration). Fewer, much bigger strikes rather than more frequent small ones.</p>
+    </div>
+    <div class="card action">
+      <h4>Action</h4>
+      <p>Citable, sourced figures for briefings: <em>"the share of every month spent with ≥10 oblasts simultaneously under alert quadrupled between early 2024 and early 2025"</em>; <em>"the average alert more than doubled in duration over the same period."</em></p>
+    </div>
+  </section>
+
+  <section id="section-c">
+    <h2><span class="tag">Section C</span>Precursor patterns</h2>
+    <p class="lede">Do alerts in the 24/48/72h before a confirmed mass attack (piterfm ground truth) differ from an ordinary day?</p>
+
+    <figure>
+      <img src="assets/section_c_threshold.png" alt="Daily weapon launches with rolling 75th-percentile threshold and flagged mass-attack days">
+      <figcaption>Daily launches (piterfm) with rolling 180-day Q75 threshold — 382 flagged mass-attack days</figcaption>
+    </figure>
+
+    <h3>Pre-attack vs. baseline window features</h3>
+    <div class="grid3">
+      <figure><img src="assets/section_c_violin_24h.png" alt="Violin plot comparing pre-attack and baseline features, 24 hour window"><figcaption>24h window</figcaption></figure>
+      <figure><img src="assets/section_c_violin_48h.png" alt="Violin plot comparing pre-attack and baseline features, 48 hour window"><figcaption>48h window</figcaption></figure>
+      <figure><img src="assets/section_c_violin_72h.png" alt="Violin plot comparing pre-attack and baseline features, 72 hour window"><figcaption>72h window</figcaption></figure>
+    </div>
+
+    <figure>
+      <img src="assets/section_c_timeline.png" alt="Timeline comparing piterfm mass attacks against a volume-based alert proxy">
+      <figcaption>piterfm mass attacks vs. a naive volume-based alert proxy (≥15 concurrent oblasts)</figcaption>
+    </figure>
+
+    <div class="card pattern">
+      <h4>Pattern</h4>
+      <p>The strongest signal is <strong>Total Alert-Hours</strong>: pre-attack windows show ~30% more cumulative alert time than baseline across all three window lengths (p ≈ 4–6 × 10⁻⁶). Total alerts started is also elevated but more weakly. Distinct oblasts alerted, max concurrent oblasts, and border-oblast share show no meaningful difference. A naive volume proxy (≥15 concurrent oblasts) catches 93% of real mass attacks but is right only 37% of the time it fires — alert volume alone is a noisy stand-in for a real precursor signal.</p>
+    </div>
+    <div class="card hypothesis">
+      <h4>Hypothesis</h4>
+      <p>Mass attacks aren't preceded by <em>wider</em> alert activity but by <em>longer</em> cumulative activity — consistent with smaller probing drone/missile waves in the 24–72h before a main strike, which trigger long-duration alerts, drain interceptor stocks, and fatigue air-defence crews ahead of the real wave. A parallel reconnaissance explanation (probes mapping AD positions) is equally consistent and not mutually exclusive.</p>
+    </div>
+    <div class="card action">
+      <h4>Action</h4>
+      <p>An operations center (hospital, energy operator, school district) tracking rolling 48h national alert-hours could treat a crossing of ~290h (vs. baseline median ~235h) as an internal "elevated risk window" for the next 24–48h — postponing elective surgery, pre-staging repair crews, or shifting schools online. The effect is real (p &lt; 10⁻⁵) but modest, so it's a useful input, not a standalone trigger.</p>
+    </div>
+  </section>
+
+  <section id="section-c5">
+    <h2><span class="tag">Section C.5</span>Predictive baseline</h2>
+    <p class="lede">Logistic regression and random forest classifiers on the Section C window features — replaces the originally planned Section D (alert-hours forecasting), deferred for time.</p>
+
+    <table>
+      <thead>
+        <tr><th>Window</th><th>Model</th><th>Test AUC</th><th>CV-5 AUC</th><th>Accuracy</th><th>Precision</th><th>Recall</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>24h</td><td>LogReg</td><td>0.613</td><td>0.621</td><td>0.532</td><td>0.583</td><td>0.583</td></tr>
+        <tr><td>24h</td><td>Random Forest</td><td>0.579</td><td>0.613</td><td>0.556</td><td>0.602</td><td>0.615</td></tr>
+        <tr><td>48h</td><td>LogReg</td><td>0.613</td><td>0.628</td><td>0.561</td><td>0.627</td><td>0.542</td></tr>
+        <tr><td>48h</td><td>Random Forest</td><td>0.619</td><td>0.622</td><td>0.608</td><td>0.656</td><td>0.635</td></tr>
+        <tr><td>72h</td><td>LogReg</td><td>0.626</td><td>0.630</td><td>0.561</td><td>0.633</td><td>0.521</td></tr>
+        <tr><td>72h</td><td>Random Forest</td><td>0.617</td><td>0.631</td><td>0.567</td><td>0.641</td><td>0.521</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Feature importance</h3>
+    <div class="grid3">
+      <figure><img src="assets/section_c5_features_24h.png" alt="Feature importance for logistic regression and random forest, 24 hour window"><figcaption>24h window</figcaption></figure>
+      <figure><img src="assets/section_c5_features_48h.png" alt="Feature importance for logistic regression and random forest, 48 hour window"><figcaption>48h window</figcaption></figure>
+      <figure><img src="assets/section_c5_features_72h.png" alt="Feature importance for logistic regression and random forest, 72 hour window"><figcaption>72h window</figcaption></figure>
+    </div>
+
+    <div class="card pattern">
+      <h4>Pattern</h4>
+      <p>All window lengths and both models land at AUC ≈ 0.61–0.63, with 5-fold CV AUC closely tracking test AUC — stable, not overfit. Precision/recall sit at 0.55–0.65: better than chance, well below operational accuracy. <code>total_alert_hours</code> dominates every model; <code>border_share</code> matters more to the random forest (non-linear interactions) than to logistic regression.</p>
+    </div>
+    <div class="card hypothesis">
+      <h4>Hypothesis</h4>
+      <p>A weak but real precursor signal exists, dominated by cumulative alert-hours — consistent with the exhaustion/reconnaissance hypotheses from Section C. The absolute signal strength rules out a standalone public prediction tool, but at ~62% AUC it's a plausible low-cost input to a multi-source fusion system (alongside ELINT, satellite, HUMINT).</p>
+    </div>
+    <div class="card action">
+      <h4>Action</h4>
+      <p>An AD coordination center could fold rolling 48–72h alert-hour metrics into an operational dashboard as one corroborating signal — never as a standalone trigger, given the false-alarm rate implied by these precision/recall numbers.</p>
+    </div>
+  </section>
+
+  <section id="limitations">
+    <h2><span class="tag">Scope</span>Limitations</h2>
+    <ul class="quirk-list">
+      <li><strong>Volunteer-aggregated data.</strong> The alert log comes from a Telegram-channel pipeline, not an official government feed — some alerts may be missing or have estimated end times.</li>
+      <li><strong>Oblast-alert era only (Mar 2022 – Nov 2025).</strong> In December 2025, Ukraine switched to raion-level alerts by default (<a href="https://texty.org.ua/fragments/116501/v-ukrayini-zaprovadzhuyetsya-novyj-pidxid-do-oholoshennya-povitryanyx-tryvoh-svyrydenko/">source</a>); findings here don't directly extend to that new regime.</li>
+      <li><strong>Duplicate overlapping alerts per oblast.</strong> Raw sweep-line concurrency peaks at 50 despite only 25 oblasts existing — a known data quirk. The time-weighted monthly mean (7–10) used for Section B trends is unaffected in direction, and Section C precursor features dedupe per oblast before computing.</li>
+      <li><strong>The C.5 classifier is a baseline, not a deployable predictor.</strong> AUC ≈ 0.62 quantifies that a real, weak signal exists — it is not accurate enough to act on alone.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Built from <a href="https://github.com/andrii-kondratok/ukrainian-air-raid-analysis">andrii-kondratok/ukrainian-air-raid-analysis</a>.
+    Data: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">Vadimkin/ukrainian-air-raid-sirens-dataset</a> ·
+    <a href="https://www.kaggle.com/datasets/piterfm/massive-missile-attacks-on-ukraine">piterfm/massive-missile-attacks-on-ukraine</a>.
+  </div>
+</footer>
+
+</body>
+</html>
